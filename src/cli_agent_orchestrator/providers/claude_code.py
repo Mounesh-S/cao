@@ -512,11 +512,8 @@ class ClaudeCodeProvider(BaseProvider):
             ") 2>/dev/null"
         )
 
-        # myai extension: honor a profile's `account` field so a second
-        # Claude subscription's credentials/settings are used for this
-        # terminal, without disturbing the default account's config dir.
-        # Must be exported AFTER unset_cmd (which strips ALL CLAUDE_* vars
-        # inherited from the parent shell) so it isn't unset right back.
+        # myai: honor a profile's `account` field (must export after
+        # unset_cmd, which strips inherited CLAUDE_* vars).
         account_override = resolve_account_env_var(
             "claude_code", getattr(profile, "account", None) if profile else None
         )
@@ -545,11 +542,7 @@ class ClaudeCodeProvider(BaseProvider):
         no torn reads for anything outside CAO.
 
         Args:
-            config_dir: myai extension. When a profile's ``account`` field
-                resolves to a ``CLAUDE_CONFIG_DIR`` override, that same
-                directory's settings.json must be the one flagged -- the
-                default ``~/.claude/settings.json`` belongs to a different
-                account and setting it there would do nothing for this launch.
+            config_dir: myai extension -- the account's config dir, when set.
         """
         settings_path = (config_dir or Path.home() / ".claude") / "settings.json"
         with _SETTINGS_WRITE_LOCK:
@@ -688,11 +681,18 @@ class ClaudeCodeProvider(BaseProvider):
                 await asyncio.sleep(1.0)
                 continue
 
-            # 2) Handle workspace trust prompt
+            # 2) Handle workspace trust prompt. Default-highlighted option is
+            # "No, exit" (v2.1.251) -- a bare Enter would exit Claude Code
+            # instead of accepting trust, so send Down first.
             if re.search(TRUST_PROMPT_PATTERN, clean_output):
                 from cli_agent_orchestrator.services.status_monitor import status_monitor
 
                 logger.info("Workspace trust prompt detected, auto-accepting")
+                status_monitor.notify_input_sent(self.terminal_id)
+                await asyncio.to_thread(
+                    get_backend().send_special_key, self.session_name, self.window_name, "Down"
+                )
+                await asyncio.sleep(0.5)
                 status_monitor.notify_input_sent(self.terminal_id)
                 await asyncio.to_thread(
                     get_backend().send_special_key, self.session_name, self.window_name, "Enter"

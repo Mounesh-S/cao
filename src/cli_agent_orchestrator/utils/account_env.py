@@ -1,33 +1,16 @@
-"""myai extension: resolve a profile's ``account`` field to a provider-specific
-config-directory env var override, so multiple subscription accounts for the
-same provider CLI can run side by side without logging in/out.
+"""myai: resolve a profile's ``account`` field to a provider config-dir env
+var override (CLAUDE_CONFIG_DIR, CODEX_HOME), so multiple subscription
+accounts of the same provider CLI can run without logging in/out.
 
-Each provider CLI keeps its OAuth/session state in a directory that the CLI
-itself lets you relocate via an env var (verified live for both providers
-handled here):
-
-- Claude Code: ``CLAUDE_CONFIG_DIR`` (an empty dir makes the CLI report
-  "Not logged in", confirming the override actually takes effect).
-- Codex: ``CODEX_HOME`` (documented by Codex itself; ``codex.py``'s own
-  comments already note this provider "has no reliable way to resolve
-  per-account" -- this module is that resolution).
-
-Antigravity CLI (agy) has no equivalent single-directory override -- its
-state is split across ``~/.antigravity``, ``~/.antigravity-cli`` and
-``~/.gemini/config`` -- so it is deliberately not handled here yet. Wiring
-a second agy account safely needs a directory-swap strategy, not an env var,
-and is scoped out of this first pass.
+Not handled yet: Antigravity CLI (agy) -- its state spans multiple
+directories with no single override var.
 
 Accounts are declared in ``<CAO_HOME_DIR>/accounts.json``:
 
     {
-      "claude_code": {"default": "~/.claude", "account2": "~/myai/accounts/claude-2"},
-      "codex": {"default": "~/.codex", "account2": "~/myai/accounts/codex-2"}
+      "claude_code": {"account2": "~/myai/accounts/claude-2"},
+      "codex": {"account2": "~/myai/accounts/codex-2"}
     }
-
-An account name of "default" (or an absent/unset account on the profile)
-means "don't override anything" -- the provider CLI uses its normal config
-location.
 """
 
 import json

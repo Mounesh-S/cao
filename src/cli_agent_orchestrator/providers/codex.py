@@ -1035,14 +1035,7 @@ class CodexProvider(BaseProvider):
         if developer_instructions_fragment is not None:
             command = f"{command} {developer_instructions_fragment}"
 
-        # myai extension: honor a profile's `account` field so a second
-        # Codex/ChatGPT subscription's credentials are used for this
-        # terminal. See account_env.py -- this is the "no reliable way to
-        # resolve per-account from here" the developer_instructions_fragment
-        # comment above refers to; CODEX_HOME is exported as a preceding
-        # statement rather than baked into command_parts because it must
-        # take effect before the `codex` binary itself reads its config,
-        # not as one of codex's own CLI arguments.
+        # myai: honor a profile's `account` field (see account_env.py).
         account_override = resolve_account_env_var(
             "codex", getattr(profile, "account", None) if profile else None
         )
