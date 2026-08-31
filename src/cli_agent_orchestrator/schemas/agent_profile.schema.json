@@ -105,6 +105,11 @@
       "default": false,
       "description": "Grok Build only. Explicitly permits Grok-native subagents, workflows, and /goal in this CAO terminal."
     },
+    "account": {
+      "type": "string",
+      "minLength": 1,
+      "description": "myai extension. Names an entry under this provider in <CAO_HOME_DIR>/accounts.json, so this profile runs under a specific subscription account (e.g. 'account2') instead of the provider CLI's default config location. Currently resolved for claude_code and codex."
+    },
     "skills": {
       "type": "array",
       "items": {"type": "string"}

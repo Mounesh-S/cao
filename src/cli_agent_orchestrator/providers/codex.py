@@ -14,6 +14,7 @@ from cli_agent_orchestrator.constants import CAO_HOME_DIR
 from cli_agent_orchestrator.models.terminal import TerminalStatus
 from cli_agent_orchestrator.providers.base import BaseProvider
 from cli_agent_orchestrator.services.settings_service import get_server_settings
+from cli_agent_orchestrator.utils.account_env import resolve_account_env_var
 from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
 from cli_agent_orchestrator.utils.mcp_resolution import resolve_mcp_server_config
 from cli_agent_orchestrator.utils.terminal import wait_for_shell, wait_until_status
@@ -1033,6 +1034,22 @@ class CodexProvider(BaseProvider):
         command = shlex.join(command_parts)
         if developer_instructions_fragment is not None:
             command = f"{command} {developer_instructions_fragment}"
+
+        # myai extension: honor a profile's `account` field so a second
+        # Codex/ChatGPT subscription's credentials are used for this
+        # terminal. See account_env.py -- this is the "no reliable way to
+        # resolve per-account from here" the developer_instructions_fragment
+        # comment above refers to; CODEX_HOME is exported as a preceding
+        # statement rather than baked into command_parts because it must
+        # take effect before the `codex` binary itself reads its config,
+        # not as one of codex's own CLI arguments.
+        account_override = resolve_account_env_var(
+            "codex", getattr(profile, "account", None) if profile else None
+        )
+        if account_override is not None:
+            env_var, config_dir = account_override
+            command = f"export {env_var}={shlex.quote(config_dir)}; {command}"
+
         return command
 
     async def _handle_trust_prompt(self, timeout: float = 20.0) -> None:

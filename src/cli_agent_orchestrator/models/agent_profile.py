@@ -117,3 +117,13 @@ class AgentProfile(BaseModel):
     # disabled because those workers are outside CAO's profile, callback, and
     # terminal-accounting boundaries.
     grokNativeWorkflows: Optional[bool] = None
+
+    # myai extension, CAO-native. Names an entry under this provider in
+    # <CAO_HOME_DIR>/accounts.json (see utils/account_env.py), letting two
+    # profiles use the same provider CLI under two different subscription
+    # accounts (e.g. a developer profile on Claude account 1 and a reviewer
+    # profile on Claude account 2) without logging in/out. Currently resolved
+    # for claude_code (CLAUDE_CONFIG_DIR) and codex (CODEX_HOME) only. Not
+    # passed through to provider JSON. "default" or omission means: use the
+    # provider CLI's normal config location.
+    account: Optional[str] = Field(default=None, min_length=1)

@@ -21,6 +21,7 @@ from cli_agent_orchestrator.constants import CAO_HOME_DIR
 from cli_agent_orchestrator.models.terminal import TerminalInputBlockedError, TerminalStatus
 from cli_agent_orchestrator.providers.base import BaseProvider
 from cli_agent_orchestrator.services.settings_service import get_server_settings
+from cli_agent_orchestrator.utils.account_env import resolve_account_env_var
 from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
 from cli_agent_orchestrator.utils.mcp_resolution import resolve_mcp_server_config
 from cli_agent_orchestrator.utils.terminal import wait_for_shell, wait_until_status
@@ -510,10 +511,24 @@ class ClaudeCodeProvider(BaseProvider):
             "|CLAUDE_CODE_EFFORT_LEVEL'"
             ") 2>/dev/null"
         )
-        return f"{unset_cmd}; {claude_cmd}"
+
+        # myai extension: honor a profile's `account` field so a second
+        # Claude subscription's credentials/settings are used for this
+        # terminal, without disturbing the default account's config dir.
+        # Must be exported AFTER unset_cmd (which strips ALL CLAUDE_* vars
+        # inherited from the parent shell) so it isn't unset right back.
+        account_override = resolve_account_env_var(
+            "claude_code", getattr(profile, "account", None) if profile else None
+        )
+        export_cmd = ""
+        if account_override is not None:
+            env_var, config_dir = account_override
+            export_cmd = f"export {env_var}={shlex.quote(config_dir)}; "
+
+        return f"{unset_cmd}; {export_cmd}{claude_cmd}"
 
     @staticmethod
-    def _ensure_skip_bypass_prompt_setting() -> None:
+    def _ensure_skip_bypass_prompt_setting(config_dir: Optional[Path] = None) -> None:
         """Ensure ``skipDangerousModePermissionPrompt`` is set in settings.
 
         Claude Code (v2.1.41+) shows a bypass permissions confirmation dialog
@@ -528,8 +543,15 @@ class ClaudeCodeProvider(BaseProvider):
         Claude Code itself, writing between our read and ``os.replace`` is
         still a last-writer-wins lost update); ``os.replace`` only guarantees
         no torn reads for anything outside CAO.
+
+        Args:
+            config_dir: myai extension. When a profile's ``account`` field
+                resolves to a ``CLAUDE_CONFIG_DIR`` override, that same
+                directory's settings.json must be the one flagged -- the
+                default ``~/.claude/settings.json`` belongs to a different
+                account and setting it there would do nothing for this launch.
         """
-        settings_path = Path.home() / ".claude" / "settings.json"
+        settings_path = (config_dir or Path.home() / ".claude") / "settings.json"
         with _SETTINGS_WRITE_LOCK:
             settings: dict = {}
             existing_mode: Optional[int] = None
@@ -566,7 +588,7 @@ class ClaudeCodeProvider(BaseProvider):
                 # the tmp file indefinitely.
                 tmp_path.unlink(missing_ok=True)
                 raise
-        logger.info("Set skipDangerousModePermissionPrompt in ~/.claude/settings.json")
+        logger.info(f"Set skipDangerousModePermissionPrompt in {settings_path}")
 
     async def _handle_startup_prompts(
         self, idle_gap: Optional[float] = None, outer_timeout: Optional[float] = None
@@ -717,7 +739,11 @@ class ClaudeCodeProvider(BaseProvider):
         # Not exhaustive: wait_for_shell's own backend polling, _load_profile(),
         # and _build_claude_command's temp-file I/O above/below are still
         # loop-side -- tens of ms each, not the multi-second pileup #451 fixes.
-        await asyncio.to_thread(self._ensure_skip_bypass_prompt_setting)
+        account_override = resolve_account_env_var(
+            "claude_code", getattr(profile, "account", None) if profile else None
+        )
+        account_config_dir = Path(account_override[1]) if account_override else None
+        await asyncio.to_thread(self._ensure_skip_bypass_prompt_setting, account_config_dir)
 
         # Build properly escaped command string
         command = self._build_claude_command(profile)
