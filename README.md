@@ -1,3 +1,5 @@
+> **About this copy:** this is a customized copy of [awslabs/cli-agent-orchestrator](https://github.com/awslabs/cli-agent-orchestrator) (Apache-2.0), used by my project [Maestro](https://github.com/Mounesh-S/maestro). My only change, on the `myai-customizations` branch, adds a per-profile `account` field so different agent roles can run on different subscription accounts of the same CLI (Claude Code, Codex). Everything else is the upstream project by AWS Labs.
+
 <!-- An absolute raw URL, not a repo-relative path: this file is also the PyPI
      long description (see `readme` in pyproject.toml) and PyPI cannot resolve
      relative paths.
